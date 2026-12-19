@@ -17,7 +17,7 @@ SimGui::SimGui(const sf::Font& font, sf::Vector2f position, float width)
     UpdatePanelBounds();
 }
 
-void SimGui::AddSlider(const std::string& label, float minVal, float maxVal, float& target, bool isInt) {
+void SimGui::AddSlider(const std::string& label, float minVal, float maxVal, float& target, bool isInt, std::function<void()> onChange) {
     m_sliders.push_back({
         label,
         minVal,
@@ -26,7 +26,8 @@ void SimGui::AddSlider(const std::string& label, float minVal, float maxVal, flo
         {m_pos.x + 12.f, m_nextY},
         m_width - 24.f,
         false,
-        isInt
+        isInt,
+        std::move(onChange)
     });
     m_nextY += 45.f;
     UpdatePanelBounds();
@@ -75,6 +76,9 @@ void SimGui::HandleEvent(const sf::Event& event, const sf::RenderWindow& window)
             float t = std::clamp((mouseX - s.pos.x) / s.width, 0.f, 1.f);
             float raw = s.minVal + t * (s.maxVal - s.minVal);
             *s.value = s.isInt ? std::round(raw) : raw;
+            if (s.onChange) {
+                s.onChange();
+            }
         }
     }
 

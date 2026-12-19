@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <format>
+#include <cstdio>
 #include <random>
 #include <vector>
 #include "headers/SimGui.hpp"
@@ -11,7 +11,7 @@ constexpr unsigned int kWidth = 1300;
 constexpr unsigned int kHeight = 700;
 constexpr float BaseRadius = 10.f;
 constexpr float kFixedDt = 1.f / 240.f;
-constexpr float kSofteningSq = 100.0;
+// constexpr float kSofteningSq = 100.0;
 
 char statusBuf[64];
 
@@ -142,7 +142,7 @@ void CheckCollisions(std::vector<Body>& bodies) {
     }
 }
 
-void CalculateGravitationalForces(std::vector<Body>& bodies, double dt, float gravityConstant) {
+void CalculateGravitationalForces(std::vector<Body>& bodies, float gravityConstant) {
     for (auto& b : bodies) {
         b.force = {0.0, 0.0};
     }
@@ -174,7 +174,7 @@ void UpdateBodies(std::vector<Body>& bodies, double dt, float gravityConstant) {
         b.vel += 0.5 * (b.force / b.mass) * dt;
         b.pos += b.vel * dt;
     }
-    CalculateGravitationalForces(bodies, dt, gravityConstant);
+    CalculateGravitationalForces(bodies, gravityConstant);
     for (Body& b : bodies) {
         b.vel += 0.5 * (b.force / b.mass) * dt;
 
@@ -192,9 +192,14 @@ int main() {
     sf::RenderWindow window(sf::VideoMode({kWidth, kHeight}), "N-Body");
     window.setVerticalSyncEnabled(true);
 
-    sf::Font font("/System/Library/Fonts/Geneva.ttf");
+    sf::Font font;
+    if (!font.openFromFile("assets/static/Roboto_Condensed-Black.ttf")) {
+        if (!font.openFromFile("../assets/static/RobotoCondensed-Black.ttf")) {
+            return 1;
+        }
+    }
 
-    // Live GUI state variables
+
     float gravityConstant = 50000.f;
     float timeScale = 1.f;
     float bodyCountFloat = 5.f;
@@ -205,11 +210,14 @@ int main() {
     bool showArrows = true;
 
     auto bodies = MakeBodies(static_cast<std::size_t>(bodyCountFloat), seed);
-    CalculateGravitationalForces(bodies, kFixedDt, gravityConstant);
+    CalculateGravitationalForces(bodies, gravityConstant);
     double initialEnergy = EnergyCalc(bodies, gravityConstant);
 
     SimGui gui(font);
-    gui.AddSlider("Gravity (G)", 0.f, 250000.f, gravityConstant);
+    gui.AddSlider("Gravity (G)", 0.f, 50000.f, gravityConstant, false, [&]() {
+        CalculateGravitationalForces(bodies, gravityConstant);
+        initialEnergy = EnergyCalc(bodies, gravityConstant);
+    });
     gui.AddSlider("Time Scale", 0.1f, 4.f, timeScale);
     gui.AddSlider("Bodies (Reset)", 2.f, 100.f, bodyCountFloat, true);
     gui.AddSlider("Arrow Scale", 0.001f, 0.2f, arrowScale);
@@ -219,7 +227,7 @@ int main() {
     gui.AddButton("Toggle Force Arrows", [&]() { showArrows = !showArrows; }, true, true);
     gui.AddButton("Reset Simulation", [&]() {
         bodies = MakeBodies(static_cast<std::size_t>(bodyCountFloat), ++seed);
-        CalculateGravitationalForces(bodies, 0.0, gravityConstant);
+        CalculateGravitationalForces(bodies, gravityConstant);
         initialEnergy = EnergyCalc(bodies, gravityConstant);
     });
 
@@ -242,7 +250,7 @@ int main() {
                 accumulator -= kFixedDt;
             }
         } else {
-            CalculateGravitationalForces(bodies, 0.0, gravityConstant);
+            CalculateGravitationalForces(bodies, gravityConstant);
         }
 
         window.clear(sf::Color(14, 15, 20));
@@ -261,7 +269,7 @@ int main() {
             DrawForceArrows(window, bodies, arrowScale);
         }
 
-        std::snprintf(statusBuf, sizeof(statusBuf), "dKE: %.1f", EnergyCalc(bodies, gravityConstant) - initialEnergy);
+        std::snprintf(statusBuf, sizeof(statusBuf), "Energy Drift: %.1f", EnergyCalc(bodies, gravityConstant) - initialEnergy);
         gui.SetStatusText(statusBuf);
         gui.Draw(window);
 

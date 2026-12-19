@@ -9,7 +9,7 @@ class SimGui {
 public:
     SimGui(const sf::Font& font, sf::Vector2f position = {10.f, 10.f}, float width = 225.f);
 
-    void AddSlider(const std::string& label, float minVal, float maxVal, float& target, bool isInt = false);
+    void AddSlider(const std::string& label, float minVal, float maxVal, float& target, bool isInt = false, std::function<void()> onChange = {});
     void AddButton(const std::string& label, std::function<void()> onClick, bool initialState = false, bool isToggle = false);
     void SetStatusText(const std::string& text);
 
@@ -26,6 +26,7 @@ private:
         float width;
         bool dragging = false;
         bool isInt = false;
+        std::function<void()> onChange;
     };
 
     struct Button {
