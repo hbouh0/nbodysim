@@ -193,12 +193,13 @@ int main() {
     window.setVerticalSyncEnabled(true);
 
     sf::Font font;
-    if (!font.openFromFile("assets/static/Roboto_Condensed-Black.ttf")) {
-        if (!font.openFromFile("../assets/static/RobotoCondensed-Black.ttf")) {
+    if (!font.openFromFile("assets/static/Roboto-Black.ttf")) {
+        if (!font.openFromFile("../assets/static/Roboto-Black.ttf")) {
             return 1;
         }
     }
 
+    
 
     float gravityConstant = 50000.f;
     float timeScale = 1.f;

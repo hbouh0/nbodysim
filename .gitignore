@@ -1,4 +1,3 @@
-# Build outputs & CMake caches
 build/
 cmake-build-*/
 CMakeFiles/
@@ -7,8 +6,6 @@ CMakeCache.txt
 *.obj
 *.exe
 *.app
-
-# macOS & IDE files
 .DS_Store
 .vscode/
 .idea/
