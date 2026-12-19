@@ -1,6 +1,14 @@
-build
-out
-.cache
-.idea
-.vs
-.vscode
+# Build outputs & CMake caches
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+*.o
+*.obj
+*.exe
+*.app
+
+# macOS & IDE files
+.DS_Store
+.vscode/
+.idea/
