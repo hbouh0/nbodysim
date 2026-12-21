@@ -18,6 +18,7 @@ FetchContent_MakeAvailable(SFML)
 add_executable(main
     src/main.cpp
     src/SimGui.cpp
+    src/BarnesHut.cpp
 )
 target_include_directories(main PRIVATE src)
 target_compile_options(main PRIVATE

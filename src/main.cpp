@@ -6,21 +6,17 @@
 #include <random>
 #include <vector>
 #include "headers/SimGui.hpp"
+#include "headers/Body.hpp"
+#include "headers/BarnesHut.hpp"
 
 constexpr unsigned int kWidth = 1300;
 constexpr unsigned int kHeight = 700;
-constexpr float BaseRadius = 10.f;
 constexpr float kFixedDt = 1.f / 240.f;
 // constexpr float kSofteningSq = 100.0;
 
 char statusBuf[64];
 
-struct Body {
-    sf::Vector2<double> pos;
-    sf::Vector2<double> vel;
-    double mass = 1.0;
-    sf::Vector2<double> force = {0.0, 0.0};
-};
+
 
 sf::Color SpeedToColor(double speed, double maxSpeed = 400.0) {
     float t = static_cast<float>(std::clamp(speed / std::max(maxSpeed, 1.0), 0.0, 1.0));
@@ -94,27 +90,27 @@ void BounceAxis(double& pos, double& vel, double minPos, double maxPos) {
 
 double EnergyCalc(const std::vector<Body>& bodies, float Gravityconst) {
     double kineticEnergy = 0.0;
-    double potentialEnergy = 0.0;
+    double gravitationalpotentialEnergy = 0.0;
     const std::size_t n = bodies.size();
     for (std::size_t i = 0; i < n; ++i) {
         const Body& currentbody = bodies[i];
         kineticEnergy += 0.5 * currentbody.mass * (currentbody.vel.x * currentbody.vel.x + currentbody.vel.y * currentbody.vel.y);
         
-        for (std::size_t j = i + 1; j < n; ++j) {
-            const Body& secondbody = bodies[j];
-            sf::Vector2<double> distvec = currentbody.pos - secondbody.pos;
-            double distance = std::sqrt(distvec.x * distvec.x + distvec.y * distvec.y);
-            potentialEnergy -= Gravityconst * secondbody.mass * currentbody.mass / distance;
-        }
+        // for (std::size_t j = i + 1; j < n; ++j) {
+        //     const Body& secondbody = bodies[j];
+        //     sf::Vector2<double> distvec = currentbody.pos - secondbody.pos;
+        //     double distance = std::sqrt(distvec.x * distvec.x + distvec.y * distvec.y);
+        //     gravitationalpotentialEnergy -= Gravityconst * secondbody.mass * currentbody.mass / distance;
+        // }
     }
 
-    const double TotalEnergy = kineticEnergy + potentialEnergy;
+    const double TotalEnergy = kineticEnergy + gravitationalpotentialEnergy;
     return TotalEnergy;
 }
 
 
 
-void CollideBodies(Body& a, Body& b) {
+void CollideBodies(Body& a, Body& b, float damp) {
     const sf::Vector2<double> delta = b.pos - a.pos;
     const double distSq = delta.x * delta.x + delta.y * delta.y;
     const double minDist = BaseRadius * (std::cbrt(a.mass) + std::cbrt(b.mass));
@@ -124,8 +120,8 @@ void CollideBodies(Body& a, Body& b) {
         const double relativeVel = (b.vel - a.vel).x * normal.x + (b.vel - a.vel).y * normal.y;
         if (relativeVel < 0.0) {
             const double impulse = 2.0 * (a.mass * b.mass / (a.mass + b.mass)) * relativeVel;
-            a.vel += impulse * normal / a.mass;
-            b.vel -= impulse * normal / b.mass;
+            a.vel += impulse * normal / (a.mass * damp);
+            b.vel -= impulse * normal / (b.mass * damp);
         }
 		// const double overlap = minDist - dist;
         // a.pos -= b.mass/(a.mass + b.mass) * overlap * normal;
@@ -133,11 +129,11 @@ void CollideBodies(Body& a, Body& b) {
     }
 }
 
-void CheckCollisions(std::vector<Body>& bodies) {
+void CheckCollisions(std::vector<Body>& bodies, float damp) {
     const std::size_t n = bodies.size();
     for (std::size_t i = 0; i < n; ++i) {
         for (std::size_t j = i + 1; j < n; ++j) {
-            CollideBodies(bodies[i], bodies[j]);
+            CollideBodies(bodies[i], bodies[j], damp);
         }
     }
 }
@@ -169,12 +165,12 @@ void CalculateGravitationalForces(std::vector<Body>& bodies, float gravityConsta
     // }
 }
 
-void UpdateBodies(std::vector<Body>& bodies, double dt, float gravityConstant) {
+void UpdateBodies(std::vector<Body>& bodies, double dt, float gravityConstant, double damp) {
     for (Body& b : bodies) {
         b.vel += 0.5 * (b.force / b.mass) * dt;
         b.pos += b.vel * dt;
     }
-    CalculateGravitationalForces(bodies, gravityConstant);
+    BHTree::CalculateGravitationalForces(bodies, gravityConstant, damp);
     for (Body& b : bodies) {
         b.vel += 0.5 * (b.force / b.mass) * dt;
 
@@ -185,7 +181,7 @@ void UpdateBodies(std::vector<Body>& bodies, double dt, float gravityConstant) {
         BounceAxis(b.pos.x, b.vel.x, radius, maxX);
         BounceAxis(b.pos.y, b.vel.y, radius, maxY);
     }
-    CheckCollisions(bodies);
+    // CheckCollisions(bodies, damp);
 }
 
 int main() {
@@ -200,35 +196,37 @@ int main() {
     }
 
     
-
-    float gravityConstant = 50000.f;
+    
+    float gravityConstant = 10000.f;
     float timeScale = 1.f;
-    float bodyCountFloat = 5.f;
+    float bodyCountFloat = 100.f;
     float arrowScale = 0.02f;
     float maxColorSpeed = 400.f;
+    float collisionDamping = 0.1f;
     std::uint32_t seed = 42;
     bool paused = false;
-    bool showArrows = true;
+    bool showArrows = false;
 
     auto bodies = MakeBodies(static_cast<std::size_t>(bodyCountFloat), seed);
-    CalculateGravitationalForces(bodies, gravityConstant);
+    BHTree::CalculateGravitationalForces(bodies, gravityConstant, collisionDamping);
     double initialEnergy = EnergyCalc(bodies, gravityConstant);
 
     SimGui gui(font);
     gui.AddSlider("Gravity (G)", 0.f, 50000.f, gravityConstant, false, [&]() {
-        CalculateGravitationalForces(bodies, gravityConstant);
+        BHTree::CalculateGravitationalForces(bodies, gravityConstant, collisionDamping);
         initialEnergy = EnergyCalc(bodies, gravityConstant);
     });
     gui.AddSlider("Time Scale", 0.1f, 4.f, timeScale);
-    gui.AddSlider("Bodies (Reset)", 2.f, 100.f, bodyCountFloat, true);
+    gui.AddSlider("Bodies (Reset)", 2.f, 1000.f, bodyCountFloat, true);
     gui.AddSlider("Arrow Scale", 0.001f, 0.2f, arrowScale);
     gui.AddSlider("Color Max Speed", 50.f, 1200.f, maxColorSpeed);
+    gui.AddSlider("Damping", 0.f, 1.f, collisionDamping);
 
     gui.AddButton("Pause / Resume", [&]() { paused = !paused; }, false, true);
     gui.AddButton("Toggle Force Arrows", [&]() { showArrows = !showArrows; }, true, true);
     gui.AddButton("Reset Simulation", [&]() {
         bodies = MakeBodies(static_cast<std::size_t>(bodyCountFloat), ++seed);
-        CalculateGravitationalForces(bodies, gravityConstant);
+        BHTree::CalculateGravitationalForces(bodies, gravityConstant, collisionDamping);
         initialEnergy = EnergyCalc(bodies, gravityConstant);
     });
 
@@ -247,11 +245,11 @@ int main() {
         if (!paused) {
             accumulator += frameDt * timeScale;
             while (accumulator >= kFixedDt) {
-                UpdateBodies(bodies, kFixedDt, gravityConstant);
+                UpdateBodies(bodies, kFixedDt, gravityConstant, collisionDamping);
                 accumulator -= kFixedDt;
             }
         } else {
-            CalculateGravitationalForces(bodies, gravityConstant);
+            BHTree::CalculateGravitationalForces(bodies, gravityConstant, collisionDamping);
         }
 
         window.clear(sf::Color(14, 15, 20));
